@@ -5051,7 +5051,8 @@ predict.ictreg <- function(object, newdata, newdata.diff, direct.glm, newdata.di
   if (!inherits(object$par.treat, "list")) {
     ## extract only treatment coef's, var/covar
     beta <- object$par.treat ## was coef(object)[1:nPar]
-    var.beta <- vcov(object)[1:nPar, 1:nPar]
+    idx <- if (isTRUE(object$boundary)) (nPar + 1):(2 * nPar) else 1:nPar
+    var.beta <- vcov(object)[idx, idx]
   } else {
     ## extract only treatment coef's, var/covar
     beta <- object$par.treat[[sensitive.item]] ## was coef(object)[1:nPar]
