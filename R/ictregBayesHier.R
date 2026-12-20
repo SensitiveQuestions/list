@@ -1113,15 +1113,15 @@ predict.ictregBayesHier.list <- function(object, ...) {
 #' \code{predict.ictregBayesHier} produces predicted values, obtained by
 #' evaluating the regression function in the frame newdata (which defaults to
 #' \code{model.frame(object)}. If the logical \code{se.fit} is \code{TRUE},
-#' standard errors of the predictions are calculated. Setting \code{interval}
-#' specifies computation of confidence intervals at the specified level or no
-#' intervals.
+#' posterior standard deviations of the predictions are calculated. Setting
+#' \code{interval = "confidence"} returns equal-tailed posterior intervals at
+#' the specified level, calculated from the posterior prediction draws.
 #' 
 #' The mean prediction across all observations in the dataset is calculated,
 #' and if the \code{se.fit} option is set to \code{TRUE} a standard error for
 #' this mean estimate will be provided. The \code{interval} option will output
-#' confidence intervals instead of only the point estimate if set to
-#' \code{TRUE}.
+#' equal-tailed posterior intervals instead of only the point estimate if set
+#' to \code{"confidence"}.
 #' 
 #' In the multiple sensitive item design, prediction can only be based on the
 #' coefficients from one of the sensitive item fits. The \code{sensitive.item}
@@ -1135,7 +1135,7 @@ predict.ictregBayesHier.list <- function(object, ...) {
 #' used.
 #' @param se.fit A switch indicating if standard errors are required.
 #' @param interval Type of interval calculation.
-#' @param level Significance level for confidence intervals.
+#' @param level Posterior probability covered by the equal-tailed interval.
 #' @param sensitive.item For the multiple sensitive item design, the integer
 #' indicating which sensitive item coefficients will be used for prediction.
 #' @param ... further arguments to be passed to or from other methods.
@@ -1246,12 +1246,12 @@ predict.ictregBayesHier <- function(object, newdata, se.fit = FALSE,
     
   }
 
-  critical.value <- qt(1-(1-level)/2, df = nrow(xvar[[1]]))
-  
   est.list <- mean(pred.list.mean)
   se.list <- sd(pred.list.mean)
-  ci.upper.list <- est.list + critical.value * se.list
-  ci.lower.list <- est.list - critical.value * se.list
+  ci.list <- quantile(pred.list.mean, probs = c((1-level)/2, 1-(1-level)/2),
+                      names = FALSE)
+  ci.lower.list <- ci.list[1]
+  ci.upper.list <- ci.list[2]
   
   return.object <- list(fit = est.list)
   

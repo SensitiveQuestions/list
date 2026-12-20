@@ -5121,7 +5121,7 @@ predict.ictreg <- function(object, newdata, newdata.diff, direct.glm, newdata.di
 
       if(interval=="confidence"){
 
-        critical.value <- qt(1-(1-level)/2, df = n)
+        critical.value <- qnorm(1-(1-level)/2)
         ci.upper <- pix + critical.value * se
         ci.lower <- pix - critical.value * se
 
@@ -5165,7 +5165,7 @@ predict.ictreg <- function(object, newdata, newdata.diff, direct.glm, newdata.di
 
       if(interval=="confidence"){
 
-        critical.value <- qt(1-(1-level)/2, df = n)
+        critical.value <- qnorm(1-(1-level)/2)
         ci.upper <- est + critical.value * se
         ci.lower <- est - critical.value * se
 
@@ -5242,7 +5242,7 @@ predict.ictreg <- function(object, newdata, newdata.diff, direct.glm, newdata.di
     est.diff <- mean(pred.diff.mean)
     se.diff <- sd(pred.diff.mean)
 
-    critical.value <- qt(1-(1-level)/2, df = nrow(xvar))
+    critical.value <- qnorm(1-(1-level)/2)
     ci.upper.list <- est.list + critical.value * se.list
     ci.lower.list <- est.list - critical.value * se.list
     ci.upper.direct <- est.direct + critical.value * se.direct
