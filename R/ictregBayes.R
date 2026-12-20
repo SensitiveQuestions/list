@@ -1250,26 +1250,33 @@ predict.ictregBayes.list <- function(object, ...) {
 #' the regression function in the frame newdata (which defaults to
 #' \code{model.frame(object)}. If the logical \code{se.fit} is \code{TRUE},
 #' standard errors of the predictions are calculated. Setting \code{interval}
-#' specifies computation of confidence intervals at the specified level or no
+#' specifies computation of equal-tailed posterior credible intervals at the
+#' specified level or no intervals. The value \code{interval = "confidence"}
+#' is retained for compatibility. Interval endpoints are quantiles of the
+#' simulated mean predictions, or of their draw-by-draw differences for
+#' contrasts. Repeating the same prediction profiles does not alter the
 #' intervals.
 #' 
 #' The mean prediction across all observations in the dataset is calculated,
 #' and if the \code{se.fit} option is set to \code{TRUE} a standard error for
 #' this mean estimate will be provided. The \code{interval} option will output
-#' confidence intervals instead of only the point estimate if set to
-#' \code{TRUE}.
+#' posterior credible intervals instead of only the point estimate if set to
+#' \code{"confidence"}. The reported standard errors are posterior standard
+#' deviations of the mean predictions.
 #' 
 #' Two additional types of mean prediction are also available. The first, if a
 #' \code{newdata.diff} data frame is provided by the user, calculates the mean
 #' predicted values across two datasets, as well as the mean difference in
-#' predicted value. Standard errors and confidence intervals can also be added.
-#' For difference prediction, \code{avg} must be set to \code{TRUE}.
+#' predicted value. Posterior standard deviations and credible intervals can
+#' also be added.
 #' 
 #' The second type of prediction, triggered if a \code{direct.glm} object is
 #' provided by the user, calculates the mean difference in prediction between
 #' predictions based on an \code{ictreg} fit and a \code{glm} fit from a direct
 #' survey item on the sensitive question. This is defined as the revealed
 #' social desirability bias in Blair and Imai (2010).
+#' For these comparisons, intervals summarize the combined posterior draws
+#' from the list model and asymptotic coefficient draws from the direct model.
 #' 
 #' In the multiple sensitive item design, prediction can only be based on the
 #' coefficients from one of the sensitive item fits. The \code{sensitive.item}
@@ -1289,7 +1296,7 @@ predict.ictregBayes.list <- function(object, ...) {
 #' on this glm object.
 #' @param se.fit A switch indicating if standard errors are required.
 #' @param interval Type of interval calculation.
-#' @param level Significance level for confidence intervals.
+#' @param level Posterior probability covered by the credible intervals.
 #' @param sensitive.item For the multiple sensitive item design, the integer
 #' indicating which sensitive item coefficients will be used for prediction.
 #' @param ... further arguments to be passed to or from other methods.
@@ -1391,7 +1398,7 @@ predict.ictregBayes <- function(object, newdata, newdata.diff, direct.glm, se.fi
 
     if (diff == TRUE) {
       pred.diff <- logistic(as.matrix(xvar.diff) %*% as.matrix(draws.list[d, ]))
-      pred.diff.mean[d] <- mean(pred.list)
+      pred.diff.mean[d] <- mean(pred.diff)
       pred.diff.diff.mean[d] <- pred.list.mean[d] - pred.diff.mean[d]
     }
     
@@ -1403,29 +1410,26 @@ predict.ictregBayes <- function(object, newdata, newdata.diff, direct.glm, se.fi
     
   }
 
-  critical.value <- qt(1-(1-level)/2, df = nrow(xvar))
-  
+  interval.probs <- c((1-level)/2, 1-(1-level)/2)
+
   est.list <- mean(pred.list.mean)
   se.list <- sd(pred.list.mean)
-  ci.upper.list <- est.list + critical.value * se.list
-  ci.lower.list <- est.list - critical.value * se.list
+  ci.list <- quantile(pred.list.mean, probs = interval.probs, names = FALSE)
 
   if (direct == TRUE) {
     est.direct <- mean(pred.direct.mean)
     se.direct <- sd(pred.direct.mean)
     est.direct.diff <- mean(pred.direct.diff.mean)
     se.direct.diff <- sd(pred.direct.diff.mean)
-    ci.upper.direct <- est.direct + critical.value * se.direct
-    ci.lower.direct <- est.direct - critical.value * se.direct
-    ci.upper.direct.diff <- est.direct.diff + critical.value * se.direct.diff
-    ci.lower.direct.diff <- est.direct.diff - critical.value * se.direct.diff
+    ci.direct <- quantile(pred.direct.mean, probs = interval.probs, names = FALSE)
+    ci.direct.diff <- quantile(pred.direct.diff.mean, probs = interval.probs, names = FALSE)
 
     return.object <- list(fit = rbind(est.list, est.direct, est.direct.diff))
       
     if ( interval == "confidence") {
-      return.object <- as.data.frame(rbind(c(est.list, ci.lower.list, ci.upper.list),
-                                      c(est.direct, ci.lower.direct, ci.upper.direct),
-                                      c(est.direct.diff, ci.lower.direct.diff, ci.upper.direct.diff)))
+      return.object <- as.data.frame(rbind(c(est.list, ci.list),
+                                      c(est.direct, ci.direct),
+                                      c(est.direct.diff, ci.direct.diff)))
       colnames(return.object) <- c("fit","lwr","upr")
       rownames(return.object) <- c("List", "Direct", "Difference (list - direct)")
     }
@@ -1442,17 +1446,15 @@ predict.ictregBayes <- function(object, newdata, newdata.diff, direct.glm, se.fi
     se.diff <- sd(pred.diff.mean)
     est.diff.diff <- mean(pred.diff.diff.mean)
     se.diff.diff <- sd(pred.diff.diff.mean)
-    ci.upper.diff <- est.diff + critical.value * se.diff
-    ci.lower.diff <- est.diff - critical.value * se.diff
-    ci.upper.diff.diff <- est.diff.diff + critical.value * se.diff.diff
-    ci.lower.diff.diff <- est.diff.diff - critical.value * se.diff.diff
+    ci.diff <- quantile(pred.diff.mean, probs = interval.probs, names = FALSE)
+    ci.diff.diff <- quantile(pred.diff.diff.mean, probs = interval.probs, names = FALSE)
 
     return.object <- list(fit = rbind(est.list, est.diff, est.diff.diff))
       
     if ( interval == "confidence") {
-      return.object <- as.data.frame(rbind(c(est.list, ci.lower.list, ci.upper.list),
-                                      c(est.diff, ci.lower.diff, ci.upper.diff),
-                                      c(est.diff.diff, ci.lower.diff.diff, ci.upper.diff.diff)))
+      return.object <- as.data.frame(rbind(c(est.list, ci.list),
+                                      c(est.diff, ci.diff),
+                                      c(est.diff.diff, ci.diff.diff)))
       colnames(return.object) <- c("fit","lwr","upr")
       rownames(return.object) <- c("Dataset 1", "Dataset 2", "Difference (1 - 2)")
     }
@@ -1469,7 +1471,7 @@ predict.ictregBayes <- function(object, newdata, newdata.diff, direct.glm, se.fi
     return.object <- list(fit = est.list)
       
     if ( interval == "confidence") {
-      return.object <- as.data.frame(rbind(c(est.list, ci.lower.list, ci.upper.list)))
+      return.object <- as.data.frame(rbind(c(est.list, ci.list)))
       names(return.object) <- c("fit","lwr","upr")
     }
       
