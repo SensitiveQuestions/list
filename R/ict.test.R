@@ -105,6 +105,11 @@ ict.test <- function(y, treat, J = NA, alpha = 0.05, n.draws = 250000, gms = TRU
     cond.y1 <- pi.y1 == 0
     cond.y0 <- pi.y0 == 0
     
+    if (gms == TRUE) {
+      cond.y1 <- (pi.y1 == 0) | (sqrt(n) * pi.y1 / sqrt(var(pi.y1)) > sqrt(log(n)))
+      cond.y0 <- (pi.y0 == 0) | (sqrt(n) * pi.y0 / sqrt(var(pi.y0)) > sqrt(log(n)))
+    }
+    
     rho.pi <- cov.pi <- sd.pi <- matrix(NA, ncol = length(y.comb), nrow = length(y.comb))
     
     sd <- rep(NA, length(y.comb))
@@ -116,11 +121,6 @@ ict.test <- function(y, treat, J = NA, alpha = 0.05, n.draws = 250000, gms = TRU
       
     }
     
-    if (gms == TRUE) {
-      cond.y1 <- (pi.y1 == 0) | (pi.y1 / sd[seq_along(pi.y1)] > sqrt(log(n)))
-      cond.y0 <- (pi.y0 == 0) | (pi.y0 / sd[length(pi.y1) + seq_along(pi.y0)] > sqrt(log(n)))
-    }
-
     for(j in 1:length(y.comb)) {
       
       for(k in 1:length(y.comb)) {
