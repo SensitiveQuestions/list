@@ -1102,8 +1102,8 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
         coef.matrix.sens <- object$par.treat
         draws.predict.sens <- draws.mean.sens <- list()
         mean.sens <- ci.lower.sens <- ci.upper.sens <- sd.sens <- c()
+        draws.sens <- mvrnorm(n = 10000, coef.matrix.sens, var.matrix.sens)
         for (i in 1: length(data.list)){
-            draws.sens <- mvrnorm(n = 10000, coef.matrix.sens, var.matrix.sens)
             draws.predict.sens[[i]] <- logistic(as.matrix(data.list[[i]])%*% t(draws.sens))  
             draws.mean.sens[[i]] <- apply(draws.predict.sens[[i]], 2, mean)
             mean.sens[i] <- mean(draws.mean.sens[[i]])
@@ -1175,9 +1175,10 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
     ## Get predictions with confidence intervals
     draws.predict <- draws.mean <- mean.obs <- lower.obs <- upper.obs <- list()
     mean <- ci.lower <- ci.upper <- sd <- c()
+    ## Use the same coefficient draw for every scenario in each simulation.
+    draws <- mvrnorm(n = 10000, coef.matrix, var.matrix)
     if(object$outcome.reg == "logistic") {
         for(i in 1:length(data.list)){
-            draws <- mvrnorm(n = 10000, coef.matrix, var.matrix)
             draws.predict[[i]] <- logistic(as.matrix(data.list[[i]]) %*% t(draws)) ##obs are rows, draws are columns
             draws.mean[[i]] <- apply(draws.predict[[i]], 2, mean) ## averaged over all observations -- 10,000 draws
             mean.obs[[i]] <- apply(draws.predict[[i]], 1, mean) ## averaged over all draws -- n observations
@@ -1190,7 +1191,6 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
         }
     } else if (object$outcome.reg == "linear") {
         for(i in 1:length(data.list)){
-            draws <- mvrnorm(n = 10000, coef.matrix, var.matrix)
             draws.predict[[i]] <- as.matrix(data.list[[i]]) %*% t(draws) ##obs are rows, draws are columns
             draws.mean[[i]] <- apply(draws.predict[[i]], 2, mean) ## averaged over all observations -- 10,000 draws
             mean.obs[[i]] <- apply(draws.predict[[i]], 1, mean) ## averaged over all draws -- n observations
