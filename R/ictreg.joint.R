@@ -930,6 +930,9 @@ coef.ictreg.joint <- function(object, ...){
 #' used to generate predictions will be returned.
 #' @param predict.sensitive A switch indicating whether predictions from the
 #' sensitive item model are generated.
+#' @param n.draws Number of coefficient draws used to simulate predictions
+#' from each model. Must be an integer greater than or equal to 2. Defaults
+#' to 10000. The same draws are used across scenarios within each model.
 #' @param ... further arguments to be passed to or from other methods.
 #' @return \code{predict.ictreg.joint} produces a vector of predictions or a
 #' matrix of predictions and bounds with column names fit, lwr, and upr if
@@ -949,7 +952,7 @@ coef.ictreg.joint <- function(object, ...){
 #' distribution with mean equal to the vector of estimated coefficients from
 #' the outcome regression model, and sigma equal to the variance-covariance
 #' matrix of the outcome regression model. Rows are observations; colums are
-#' 10,000 draws. If sensitive.value = both, will be a list of two elements
+#' \code{n.draws} draws. If sensitive.value = both, will be a list of two elements
 #' where each element is a matrix as described; the first matrix will be for
 #' when the sensitive item = 0, the second matrix will be for when the
 #' sensitive item = 1. If newdata.diff is provided, \code{draws.predict} will
@@ -957,15 +960,15 @@ coef.ictreg.joint <- function(object, ...){
 #' first matrix will correspond to the newdata data frame; the second matrix
 #' will correspond to the newdata.diff data frame.} \item{draws.mean}{The
 #' \code{draws.predict} matrix averaged over all observations; a vector of
-#' 10,000 draws. If sensitive.value = both, will be a list of two elements
+#' \code{n.draws} draws. If sensitive.value = both, will be a list of two elements
 #' where each element is a vector as described; the first matrix will be for
 #' when the sensitive item = 0, the second matrix will be for when the
 #' sensitive item = 1. If newdata.diff is provided, \code{draws.mean} will be a
 #' list of two elements where each element is a matrix as described; the first
 #' matrix will correspond to the newdata data frame; the second matrix will
 #' correspond to the newdata.diff data frame.} \item{sens.diff}{If
-#' sensitive.diff = TRUE, a vector of 10,000 draws generated from subtracting
-#' the first item in \code{draws.mean} from the second item. A vector of 10,000
+#' sensitive.diff = TRUE, a vector of \code{n.draws} draws generated from subtracting
+#' the first item in \code{draws.mean} from the second item. A vector of \code{n.draws}
 #' draws.}
 #' 
 #' If predict.sensitive = TRUE, the list also includes
@@ -975,12 +978,12 @@ coef.ictreg.joint <- function(object, ...){
 #' \item{draws.predict.sens}{A matrix of draws from a multivariate normal
 #' distribution with mean equal to the vector of estimated coefficients from
 #' the sensitive item model, and sigma equal to the variance-covariance matrix
-#' of the sensitive item model. Rows are observations; colums are 10,000 draws
+#' of the sensitive item model. Rows are observations; colums are \code{n.draws} draws
 #' (only returned if return.draws is TRUE). If newdata.diff is provided, this
 #' will be a list of two matrices as described. The first will correspond to
 #' newdata, and the second to newdata.diff.} \item{draws.mean.sens}{The
 #' \code{draws.predict.sens} matrix averaged over all observations; a vector of
-#' 10,000 draws (only returned if return.draws is TRUE). If newdata.diff is
+#' \code{n.draws} draws (only returned if return.draws is TRUE). If newdata.diff is
 #' provided, this will be a list of two matrices as described. The first will
 #' correspond to newdata, and the second to newdata.diff.}
 #' @references Imai, Kosuke, Bethany Park, and Kenneth F. Greene. (2014)
@@ -1052,9 +1055,12 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
                                  interval = c("none","confidence"), level = .95,
                                  avg = FALSE, sensitive.value = c("0", "1", "both"),
                                  sensitive.diff = FALSE, return.draws = FALSE,
-                                 predict.sensitive = FALSE, ...){
+                                 predict.sensitive = FALSE, n.draws = 10000, ...){
     if(missing(sensitive.value))
         stop("Must set a value of 0 or 1 for the sensitive item.")
+    if (!is.numeric(n.draws) || is.complex(n.draws) || length(n.draws) != 1L ||
+        !is.finite(n.draws) || n.draws < 2 || n.draws != floor(n.draws))
+        stop("`n.draws` must be a single integer greater than or equal to 2.")
     if(missing(interval)) interval <- "none"
     nx <- ncol(object$x)
     logistic <- function(object) exp(object)/(1+exp(object))
@@ -1102,8 +1108,8 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
         coef.matrix.sens <- object$par.treat
         draws.predict.sens <- draws.mean.sens <- list()
         mean.sens <- ci.lower.sens <- ci.upper.sens <- sd.sens <- c()
+        draws.sens <- mvrnorm(n = n.draws, coef.matrix.sens, var.matrix.sens)
         for (i in 1: length(data.list)){
-            draws.sens <- mvrnorm(n = 10000, coef.matrix.sens, var.matrix.sens)
             draws.predict.sens[[i]] <- logistic(as.matrix(data.list[[i]])%*% t(draws.sens))  
             draws.mean.sens[[i]] <- apply(draws.predict.sens[[i]], 2, mean)
             mean.sens[i] <- mean(draws.mean.sens[[i]])
@@ -1175,11 +1181,12 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
     ## Get predictions with confidence intervals
     draws.predict <- draws.mean <- mean.obs <- lower.obs <- upper.obs <- list()
     mean <- ci.lower <- ci.upper <- sd <- c()
+    ## Use the same coefficient draw for every scenario in each simulation.
+    draws <- mvrnorm(n = n.draws, coef.matrix, var.matrix)
     if(object$outcome.reg == "logistic") {
         for(i in 1:length(data.list)){
-            draws <- mvrnorm(n = 10000, coef.matrix, var.matrix)
             draws.predict[[i]] <- logistic(as.matrix(data.list[[i]]) %*% t(draws)) ##obs are rows, draws are columns
-            draws.mean[[i]] <- apply(draws.predict[[i]], 2, mean) ## averaged over all observations -- 10,000 draws
+            draws.mean[[i]] <- apply(draws.predict[[i]], 2, mean) ## averaged over all observations -- n.draws draws
             mean.obs[[i]] <- apply(draws.predict[[i]], 1, mean) ## averaged over all draws -- n observations
             lower.obs[[i]] <- apply(draws.predict[[i]], 1, quantile, probs = 0.025) ## averaged over all draws -- n observations
             upper.obs[[i]] <- apply(draws.predict[[i]], 1, quantile, probs = 0.975) ## averaged over all draws -- n observations
@@ -1190,9 +1197,8 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
         }
     } else if (object$outcome.reg == "linear") {
         for(i in 1:length(data.list)){
-            draws <- mvrnorm(n = 10000, coef.matrix, var.matrix)
             draws.predict[[i]] <- as.matrix(data.list[[i]]) %*% t(draws) ##obs are rows, draws are columns
-            draws.mean[[i]] <- apply(draws.predict[[i]], 2, mean) ## averaged over all observations -- 10,000 draws
+            draws.mean[[i]] <- apply(draws.predict[[i]], 2, mean) ## averaged over all observations -- n.draws draws
             mean.obs[[i]] <- apply(draws.predict[[i]], 1, mean) ## averaged over all draws -- n observations
             lower.obs[[i]] <- apply(draws.predict[[i]], 1, quantile, probs = 0.025) ## averaged over all draws -- n observations
             upper.obs[[i]] <- apply(draws.predict[[i]], 1, quantile, probs = 0.975) ## averaged over all draws -- n observations
@@ -1304,10 +1310,10 @@ predict.ictreg.joint <- function(object, newdata, newdata.diff, se.fit = FALSE,
         return.object$draws.predict <- draws.predict ## obs are rows, draws are columns
                                         # (can be list of 2 if sensitive.value = both) -- will be a list of 2 if
                                         # there is newdata.diff too...
-        return.object$draws.mean <- draws.mean  ## averaged over all observations: vector of 10,000 draws
+        return.object$draws.mean <- draws.mean  ## averaged over all observations: vector of n.draws draws
                                         # (can be list of 2 if sensitive.value = both)
         if (sensitive.diff == TRUE) {
-            return.object$sens.diff <- sens.diff ## z=1 minus z=0 averaged over all obs: vector of 10,000 draws
+            return.object$sens.diff <- sens.diff ## z=1 minus z=0 averaged over all obs: vector of n.draws draws
         }
     }
     
